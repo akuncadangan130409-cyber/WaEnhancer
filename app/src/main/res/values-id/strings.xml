@@ -24,6 +24,7 @@
     <string name="antirevokestatus">Anti Hapus Status</string>
     <string name="antirevokestatus_sum">Status tidak akan dihapus untuk Anda</string>
     <string name="hidereceipt">Sembunyikan Centang Dua</string>
+    <string name="hidereceipt_contacts">Sembunyikan Centang Dua untuk Kontak Terpilih</string>
     <string name="hidereceipt_sum">Orang lain tidak akan mengetahui bahwa pesan mereka telah terkirim kepada Anda.
 (PERHATIAN: Dapat menyebabkan keterlambatan dalam menerima pesan)</string>
     <string name="ampm">Waktu dalam format 12 jam</string>

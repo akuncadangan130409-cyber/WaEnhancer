@@ -81,6 +81,12 @@
             app:summary="@string/hidereceipt_sum"
             app:title="@string/hidereceipt" />
 
+        <com.wmods.wppenhacer.preference.ContactPickerPreference
+            android:key="hidereceipt_contacts"
+            android:title="@string/hidereceipt_contacts"
+            app:summaryOff="@string/no_contacts_selected"
+            app:summaryOn="@string/contact_were_selected" />
+
         <rikka.material.preference.MaterialSwitchPreference
             app:key="hidereceipt_unknown"
             app:summary="@string/hide_delivered_unknown_sum"

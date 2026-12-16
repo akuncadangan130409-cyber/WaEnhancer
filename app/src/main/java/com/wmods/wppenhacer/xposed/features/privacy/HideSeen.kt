@@ -31,6 +31,7 @@ class HideSeen(loader: ClassLoader, preferences: SharedPreferences) :
     }
 
     private var hideReceipt = false
+    private var hideReceiptContacts = emptySet<String>()
     private var hideReceiptUnknown = false
     private val ghostMode: Boolean
         get() = WppCore.getPrivBoolean("ghostmode", false)
@@ -54,6 +55,9 @@ class HideSeen(loader: ClassLoader, preferences: SharedPreferences) :
         hideReadGroup = xprefs.getBoolean("hideread_group", false)
         hideStatusView = xprefs.getBoolean("hidestatusview", false)
         hideReceipt = xprefs.getBoolean("hidereceipt", false)
+        hideReceiptContacts = xprefs.getString("hidereceipt_contacts", "")
+            .orEmpty().removeSurrounding("[", "]").split(",")
+            .map(String::trim).filter(String::isNotEmpty).toSet()
         hideReceiptUnknown = xprefs.getBoolean("hidereceipt_unknown", false)
     }
 
@@ -265,12 +269,19 @@ class HideSeen(loader: ClassLoader, preferences: SharedPreferences) :
 
     private fun checkPrivacyAndHideReceipt(userJid: FMessageWpp.UserJid): Boolean {
         val privacy = CustomPrivacy.getJSON(userJid)
-        return privacy.optBoolean("HideReceipt", hideReceipt) || ghostMode || isUnknownNumber(userJid)
+        val globalHide = hideReceipt && (hideReceiptContacts.isEmpty() || listOfNotNull(
+            userJid.userRawString, userJid.phoneRawString
+        ).any(hideReceiptContacts::contains))
+        return privacy.optBoolean("HideReceipt", globalHide) || ghostMode || isUnknownNumber(userJid)
     }
 
     private fun checkPrivacyAndHideReceipt(fmessageKey: FMessageWpp.Key): Boolean {
         val privacy = CustomPrivacy.getJSON(fmessageKey.remoteJid)
-        val customHideReceipt = privacy.optBoolean("HideReceipt", hideReceipt)
+        val userJid = fmessageKey.remoteJid
+        val globalHide = hideReceipt && (hideReceiptContacts.isEmpty() || listOfNotNull(
+            userJid.userRawString, userJid.phoneRawString
+        ).any(hideReceiptContacts::contains))
+        val customHideReceipt = privacy.optBoolean("HideReceipt", globalHide)
         return customHideReceipt || ghostMode || isUnknownNumber(fmessageKey.remoteJid)
     }
 
