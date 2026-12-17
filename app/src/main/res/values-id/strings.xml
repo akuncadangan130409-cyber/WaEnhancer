@@ -277,11 +277,6 @@ Saat Anda mengaktifkan bekukan \"terakhir dilihat dan online\", Anda tidak dapat
     <string name="enable_tasker_automation_sum">Aktifkan untuk menerima dan mengirim pesan di Tasker</string>
     <string name="disable_auto_status">Nonaktifkan Otomatis Lewati Status</string>
     <string name="disable_auto_status_sum">Mencegah perpindahan secara otomatis dari status saat ini ke status berikutnya</string>
-    <string name="notify_new_status">Notifikasi saat kontak membuat status</string>
-    <string name="notify_new_status_sum">Tampilkan notifikasi saat status kontak baru diterima</string>
-    <string name="status_new_notification_title">Status baru</string>
-    <string name="status_new_notification_text">%1$s membuat status</string>
-    <string name="status_contact_unknown">Kontak</string>
     <string name="toast_on_viewed_status">Notifikasi Status Dilihat</string>
     <string name="toast_on_viewed_status_sum">Tampilkan notifikasi mengambang ketika seseorang melihat status Anda</string>
     <string name="toast_on_viewed_message">Notifikasi Pesan Dibaca</string>
