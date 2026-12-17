@@ -531,6 +531,11 @@ object FeatureCatalog {
             null, "copy", "status", "caption"
         )
         add(
+            catalog, context, "notify_new_status", R.string.notify_new_status,
+            R.string.notify_new_status_sum, SearchableFeature.Category.GENERAL, general,
+            null, "new", "status", "notification", "story"
+        )
+        add(
             catalog, context, "toast_viewed_status", R.string.toast_on_viewed_status,
             R.string.toast_on_viewed_status_sum, SearchableFeature.Category.GENERAL, general,
             null, "toast", "viewed", "status", "notification"
