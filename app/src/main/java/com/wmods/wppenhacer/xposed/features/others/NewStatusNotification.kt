@@ -41,7 +41,7 @@ class NewStatusNotification(loader: ClassLoader, preferences: SharedPreferences)
                 if (updates.isEmpty()) return@before
 
                 val counts = updates.groupBy({ it.first }, { it.second })
-                    .mapValues { (_, values) -> values.maxOf { it.second } }
+                    .mapValues { (_, values) -> values.maxBy { it.second } }
                 val newStatuses = synchronized(statusCounts) {
                     val baseline = !baselineLoaded
                     baselineLoaded = true
