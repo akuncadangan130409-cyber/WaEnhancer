@@ -1,13 +1,15 @@
 package com.wmods.wppenhacer.xposed.features.others
 
+import android.content.ContentValues
 import android.content.SharedPreferences
+import android.database.sqlite.SQLiteDatabase
 import com.highcapable.kavaref.KavaRef.Companion.resolve
+import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.hookAll
 import com.wmods.wppenhacer.R
 import com.wmods.wppenhacer.xposed.core.Feature
 import com.wmods.wppenhacer.xposed.core.WppCore.getContactName
 import com.wmods.wppenhacer.xposed.core.components.FMessageWpp
-import com.wmods.wppenhacer.xposed.core.components.FStatusWpp
 import com.wmods.wppenhacer.xposed.core.devkit.Unobfuscator
 import com.wmods.wppenhacer.xposed.utils.ReflectionUtils
 import com.wmods.wppenhacer.xposed.utils.Utils
@@ -20,20 +22,7 @@ class NewStatusNotification(loader: ClassLoader, preferences: SharedPreferences)
     override fun doHook() {
         if (!xprefs.getBoolean("notify_new_status", false)) return
 
-        val startedAt = System.currentTimeMillis()
-        FStatusWpp.TYPE.resolve().constructor { }.hookAll {
-            after {
-                runCatching {
-                    val status = FStatusWpp(instance)
-                    val key = status.fStatusKey
-                    val message = status.fMessage ?: return@after
-                    if (key.isFromMe || key.messageID.isBlank() || message.timeStamp < startedAt) {
-                        return@after
-                    }
-                    notifyContact(key.senderJid, key.messageID)
-                }
-            }
-        }
+        hookStatusMessageInsert()
 
         val jidClass = Unobfuscator.findFirstClassUsingName(
             classLoader, StringMatchType.EndsWith, "jid.Jid"
@@ -69,6 +58,42 @@ class NewStatusNotification(loader: ClassLoader, preferences: SharedPreferences)
                     }
                 }
                 for ((jid, count) in newStatuses) notifyContact(jid, "count:$count")
+            }
+        }
+    }
+
+    private fun hookStatusMessageInsert() {
+        SQLiteDatabase::class.java.resolve().firstMethod {
+            name = "insertWithOnConflict"
+            parameters(
+                String::class.java,
+                String::class.java,
+                ContentValues::class.java,
+                Int::class.javaPrimitiveType
+            )
+        }.hook {
+            after {
+                if (args[0] != "message") return@after
+                val database = instance as? SQLiteDatabase ?: return@after
+                if (!database.path.endsWith("/msgstore.db")) return@after
+                val rowId = result as? Long ?: return@after
+                runCatching {
+                    database.rawQuery(
+                        "SELECT m.key_id, m.from_me, chat_jid.raw_string, sender_jid.raw_string " +
+                                "FROM message m " +
+                                "JOIN chat c ON c._id=m.chat_row_id " +
+                                "JOIN jid chat_jid ON chat_jid._id=c.jid_row_id " +
+                                "LEFT JOIN jid sender_jid ON sender_jid._id=m.sender_jid_row_id " +
+                                "WHERE m._id=?",
+                        arrayOf(rowId.toString())
+                    ).use { cursor ->
+                        if (!cursor.moveToFirst() || cursor.getInt(1) != 0 ||
+                            cursor.getString(2) != "status@broadcast") return@use
+                        val sender = cursor.getString(3) ?: return@use
+                        val messageId = cursor.getString(0) ?: rowId.toString()
+                        notifyContact(FMessageWpp.UserJid(sender), messageId)
+                    }
+                }
             }
         }
     }
