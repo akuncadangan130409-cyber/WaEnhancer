@@ -69,7 +69,7 @@ class NewStatusNotification(loader: ClassLoader, preferences: SharedPreferences)
                 String::class.java,
                 String::class.java,
                 ContentValues::class.java,
-                Int::class.javaPrimitiveType
+                Int::class.javaPrimitiveType!!
             )
         }.hook {
             after {
