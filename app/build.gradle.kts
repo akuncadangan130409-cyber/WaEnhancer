@@ -50,6 +50,7 @@ android {
             val androidStoreFile = project.findProperty("androidStoreFile") as String?
             if (!androidStoreFile.isNullOrEmpty()) {
                 storeFile = rootProject.file(androidStoreFile)
+                storeType = "PKCS12"
                 storePassword = project.property("androidStorePassword") as String
                 keyAlias = project.property("androidKeyAlias") as String
                 keyPassword = project.property("androidKeyPassword") as String

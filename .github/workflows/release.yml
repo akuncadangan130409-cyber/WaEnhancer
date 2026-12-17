@@ -45,8 +45,8 @@ jobs:
           echo androidStorePassword='${{ secrets.KEY_STORE_PASSWORD }}' >> gradle.properties
           echo androidKeyAlias='${{ secrets.ALIAS }}' >> gradle.properties
           echo androidKeyPassword='${{ secrets.KEY_PASSWORD }}' >> gradle.properties
-          echo androidStoreFile='key.jks' >> gradle.properties
-          echo "$KEY_STORE" | base64 --decode > key.jks
+          echo androidStoreFile='key.p12' >> gradle.properties
+          echo "$KEY_STORE" | base64 --decode > key.p12
           fi
 
       - name: Grant execute permission for gradlew
