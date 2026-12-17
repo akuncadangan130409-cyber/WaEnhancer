@@ -3,6 +3,7 @@ package com.wmods.wppenhacer.xposed.features.others
 import android.content.ContentValues
 import android.content.SharedPreferences
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteStatement
 import com.highcapable.kavaref.KavaRef.Companion.resolve
 import com.highcapable.yukihookapi.extension.kavaref.hook
 import com.highcapable.yukihookapi.extension.kavaref.hookAll
@@ -73,27 +74,45 @@ class NewStatusNotification(loader: ClassLoader, preferences: SharedPreferences)
             )
         }.hook {
             after {
-                if (args[0] != "message") return@after
                 val database = instance as? SQLiteDatabase ?: return@after
-                if (!database.path.endsWith("/msgstore.db")) return@after
-                val rowId = result as? Long ?: return@after
-                runCatching {
-                    database.rawQuery(
-                        "SELECT m.key_id, m.from_me, chat_jid.raw_string, sender_jid.raw_string " +
-                                "FROM message m " +
-                                "JOIN chat c ON c._id=m.chat_row_id " +
-                                "JOIN jid chat_jid ON chat_jid._id=c.jid_row_id " +
-                                "LEFT JOIN jid sender_jid ON sender_jid._id=m.sender_jid_row_id " +
-                                "WHERE m._id=?",
-                        arrayOf(rowId.toString())
-                    ).use { cursor ->
-                        if (!cursor.moveToFirst() || cursor.getInt(1) != 0 ||
-                            cursor.getString(2) != "status@broadcast") return@use
-                        val sender = cursor.getString(3) ?: return@use
-                        val messageId = cursor.getString(0) ?: rowId.toString()
-                        notifyContact(FMessageWpp.UserJid(sender), messageId)
-                    }
-                }
+                onMessageInserted(database, args[0] as? String, result as? Long)
+            }
+        }
+
+        SQLiteStatement::class.java.resolve().firstMethod {
+            name = "executeInsert"
+            parameters()
+        }.hook {
+            after {
+                val sql = ReflectionUtils.getObjectField(instance, "mSql") as? String
+                    ?: return@after
+                if (!sql.contains("INSERT", ignoreCase = true) ||
+                    !sql.contains("message", ignoreCase = true)) return@after
+                val database = ReflectionUtils.getObjectField(instance, "mDatabase")
+                    as? SQLiteDatabase ?: return@after
+                onMessageInserted(database, "message", result as? Long)
+            }
+        }
+    }
+
+    private fun onMessageInserted(database: SQLiteDatabase, table: String?, rowId: Long?) {
+        if (table != null && table != "message") return
+        if (!database.path.endsWith("/msgstore.db") || rowId == null || rowId <= 0L) return
+        runCatching {
+            database.rawQuery(
+                "SELECT m.key_id, m.from_me, chat_jid.raw_string, sender_jid.raw_string " +
+                        "FROM message m " +
+                        "JOIN chat c ON c._id=m.chat_row_id " +
+                        "JOIN jid chat_jid ON chat_jid._id=c.jid_row_id " +
+                        "LEFT JOIN jid sender_jid ON sender_jid._id=m.sender_jid_row_id " +
+                        "WHERE m._id=?",
+                arrayOf(rowId.toString())
+            ).use { cursor ->
+                if (!cursor.moveToFirst() || cursor.getInt(1) != 0 ||
+                    cursor.getString(2) != "status@broadcast") return@use
+                val sender = cursor.getString(3) ?: return@use
+                val messageId = cursor.getString(0) ?: rowId.toString()
+                notifyContact(FMessageWpp.UserJid(sender), messageId)
             }
         }
     }
