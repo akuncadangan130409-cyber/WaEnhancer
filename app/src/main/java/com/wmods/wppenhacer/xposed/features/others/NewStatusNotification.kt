@@ -6,10 +6,11 @@ import com.highcapable.yukihookapi.extension.kavaref.hookAll
 import com.wmods.wppenhacer.R
 import com.wmods.wppenhacer.xposed.core.Feature
 import com.wmods.wppenhacer.xposed.core.WppCore.getContactName
-import com.wmods.wppenhacer.xposed.core.components.StatusItemWpp
+import com.wmods.wppenhacer.xposed.core.components.FMessageWpp
 import com.wmods.wppenhacer.xposed.core.devkit.Unobfuscator
+import com.wmods.wppenhacer.xposed.utils.ReflectionUtils
 import com.wmods.wppenhacer.xposed.utils.Utils
-import java.util.concurrent.ConcurrentHashMap
+import org.luckypray.dexkit.query.enums.StringMatchType
 
 class NewStatusNotification(loader: ClassLoader, preferences: SharedPreferences) :
     Feature(loader, preferences) {
@@ -17,26 +18,40 @@ class NewStatusNotification(loader: ClassLoader, preferences: SharedPreferences)
     override fun doHook() {
         if (!xprefs.getBoolean("notify_new_status", false)) return
 
+        val jidClass = Unobfuscator.findFirstClassUsingName(
+            classLoader, StringMatchType.EndsWith, "jid.Jid"
+        )
         Unobfuscator.loadStatusListUpdatesClass(classLoader).resolve().constructor { }.hookAll {
             before {
-                val items = args.filterIsInstance<List<*>>().flatten()
-                    .mapNotNull(StatusItemWpp::from)
-                    .filterNot { it.isFromMe }
-                if (items.isEmpty()) return@before
+                val updates = args.filterIsInstance<List<*>>().flatten()
+                    .mapNotNull { item ->
+                        runCatching {
+                            val data = ReflectionUtils.getObjectField(item!!, "A01")
+                                .takeUnless { it is Number }
+                                ?: ReflectionUtils.getObjectField(item, "A02")
+                                ?: return@mapNotNull null
+                            val jidField = ReflectionUtils.getFieldByExtendType(data.javaClass, jidClass)
+                                ?: return@mapNotNull null
+                            val jid = FMessageWpp.UserJid(jidField.get(data))
+                            val id = jid.chatKey ?: return@mapNotNull null
+                            if (jid.isNull || jid.isGroup || jid.isStatus) return@mapNotNull null
+                            id to (jid to ReflectionUtils.getIntField(data, "A00"))
+                        }.getOrNull()
+                    }
+                if (updates.isEmpty()) return@before
 
-                val newItems = synchronized(seenStatuses) {
+                val counts = updates.groupBy({ it.first }, { it.second })
+                    .mapValues { (_, values) -> values.maxOf { it.second } }
+                val newStatuses = synchronized(statusCounts) {
                     val baseline = !baselineLoaded
                     baselineLoaded = true
-                    items.mapNotNull { item ->
-                        val jid = item.senderJid ?: return@mapNotNull null
-                        val id = item.messageID
-                        if (id.isEmpty()) return@mapNotNull null
-                        val key = "${jid.chatKey}:$id"
-                        if (!seenStatuses.add(key) || baseline) return@mapNotNull null
-                        jid to key
+                    counts.mapNotNull { (id, current) ->
+                        val (jid, count) = current
+                        val previous = statusCounts.put(id, count)
+                        if (!baseline && count > (previous ?: 0)) jid else null
                     }
                 }
-                for ((jid, _) in newItems) {
+                for (jid in newStatuses) {
                     val name = getContactName(jid).takeIf(String::isNotBlank)
                         ?: jid.phoneNumber ?: Utils.getString(R.string.status_contact_unknown)
                     Utils.showNotification(
@@ -51,7 +66,7 @@ class NewStatusNotification(loader: ClassLoader, preferences: SharedPreferences)
     override fun getPluginName() = "New Status Notification"
 
     companion object {
-        private val seenStatuses = ConcurrentHashMap.newKeySet<String>()
+        private val statusCounts = mutableMapOf<String, Int>()
         private var baselineLoaded = false
     }
 }
